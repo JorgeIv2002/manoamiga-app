@@ -157,6 +157,7 @@ export default function HomePage() {
   const [problemas, setProblemas] =
     useState<ProblemaSolicitud[]>(INITIAL_PROBLEMAS);
   const [isLoadingDb, setIsLoadingDb] = useState(true);
+  const [dbConnectionError, setDbConnectionError] = useState(false);
 
   // Supabase Auth State
   const [currentUser, setCurrentUser] = useState<SupabaseUser | null>(null);
@@ -303,6 +304,7 @@ export default function HomePage() {
   // Fetch data from Supabase (`perfiles`, `resenas`, `solicitudes_ayuda`)
   const fetchSupabaseData = useCallback(async () => {
     setIsLoadingDb(true);
+    setDbConnectionError(false);
     try {
       const [perfilesRes, solicitudesRes, resenasRes] = await Promise.all([
         supabase
@@ -429,7 +431,11 @@ export default function HomePage() {
         } else {
           setProblemas([]);
         }
+      } else {
+        setDbConnectionError(true);
       }
+    } catch {
+      setDbConnectionError(true);
     } finally {
       setIsLoadingDb(false);
     }
@@ -959,11 +965,11 @@ export default function HomePage() {
     <div className="min-h-screen flex flex-col bg-[#FAFAF9] text-[#18181B] pb-24 md:pb-0 overflow-x-hidden">
       {/* STICKY EDITORIAL NAVBAR (ADAPTIVE MOBILE + PC) */}
       <header className="sticky top-0 z-40 bg-[#FAFAF9]/92 backdrop-blur-md border-b border-[#E7E5E4]">
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2">
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
           {/* Brand Identity */}
           <a
             href="#"
-            className="flex items-center gap-2.5 sm:gap-3 group focus:outline-none min-w-0"
+            className="flex items-center gap-2.5 sm:gap-3 group focus:outline-none shrink-0"
           >
             <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#0F4C3A] flex items-center justify-center text-[#FAFAF9] shadow-sm group-hover:bg-[#D95D39] transition-colors duration-300 shrink-0">
               <HeartHandshake
@@ -971,33 +977,33 @@ export default function HomePage() {
                 className="w-5 h-5 sm:w-6 sm:h-6"
               />
             </div>
-            <div className="min-w-0">
-              <span className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-[#18181B] block leading-tight">
+            <div className="shrink-0">
+              <span className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-[#18181B] block leading-tight whitespace-nowrap">
                 Mano<span className="text-[#0F4C3A]">Amiga</span>
               </span>
-              <span className="block text-[10px] sm:text-[11px] font-medium text-[#57534E] truncate">
+              <span className="block text-[10px] sm:text-[11px] font-medium text-[#57534E] whitespace-nowrap">
                 Presencial y En Línea • N.L.
               </span>
             </div>
           </a>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-[#57534E]">
+          <nav className="hidden lg:flex items-center gap-4 xl:gap-6 text-sm font-medium text-[#57534E] shrink-0">
             <a
               href="#categorias"
-              className="hover:text-[#18181B] transition-colors"
+              className="hover:text-[#18181B] transition-colors whitespace-nowrap"
             >
               Categorías
             </a>
             <a
               href="#solucionadores"
-              className="hover:text-[#18181B] transition-colors tabular-nums"
+              className="hover:text-[#18181B] transition-colors tabular-nums whitespace-nowrap"
             >
               Solucionadores ({solucionadores.length})
             </a>
             <a
               href="#problemas"
-              className="hover:text-[#18181B] transition-colors flex items-center gap-2"
+              className="hover:text-[#18181B] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <span>Muro Vecinal</span>
               <span className="px-2 py-0.5 text-[11px] font-bold tabular-nums bg-[#FFF1EC] text-[#D95D39] border border-[#D95D39]/20 rounded-full">
@@ -1011,10 +1017,10 @@ export default function HomePage() {
                 setSpeiVerifiedResult(null);
                 setIsSafePaymentModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 text-[#0F4C3A] font-bold hover:text-[#0B3B2D] transition-colors"
+              className="inline-flex items-center gap-1.5 text-[#0F4C3A] font-bold hover:text-[#0B3B2D] transition-colors whitespace-nowrap"
             >
-              <Lock strokeWidth={1.75} className="w-4 h-4" />
-              <span>Pago Seguro y SPEI</span>
+              <Lock strokeWidth={1.75} className="w-4 h-4 shrink-0" />
+              <span>Pago Seguro</span>
             </button>
           </nav>
 
@@ -1075,18 +1081,7 @@ export default function HomePage() {
           </div>
 
           {/* Mobile Quick Controls & Menu Trigger */}
-          <div className="flex items-center gap-1.5 md:hidden shrink-0">
-            <button
-              onClick={() => {
-                setGeneratedFolio(null);
-                setIsSafePaymentModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-[11px] font-bold text-[#0F4C3A] bg-[#E6F2EE] active:scale-95"
-              title="Pago Seguro"
-            >
-              <Lock strokeWidth={1.75} className="w-3.5 h-3.5 shrink-0" />
-              <span>Pago Seguro</span>
-            </button>
+          <div className="flex items-center gap-2 md:hidden shrink-0">
             {!currentUser && (
               <button
                 onClick={() => {
@@ -1095,9 +1090,9 @@ export default function HomePage() {
                   setAuthMode("login");
                   setIsAuthModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-[11px] font-bold text-[#18181B] bg-white border border-[#E7E5E4] active:scale-95"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-[#18181B] bg-white border border-[#E7E5E4] active:scale-95 whitespace-nowrap"
               >
-                <LogIn strokeWidth={1.75} className="w-3.5 h-3.5 text-[#0F4C3A]" />
+                <LogIn strokeWidth={1.75} className="w-3.5 h-3.5 text-[#0F4C3A] shrink-0" />
                 <span>Entrar</span>
               </button>
             )}
@@ -1257,7 +1252,7 @@ export default function HomePage() {
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="¿Qué necesitas hoy? (Ej. minisplit, plomero, soporte PC...)"
+                      placeholder="Ej. plomero, minisplit, soporte PC..."
                       className="w-full text-sm sm:text-base bg-transparent text-[#18181B] placeholder-[#57534E]/70 focus:outline-none"
                     />
                     {searchQuery && (
@@ -1517,7 +1512,7 @@ export default function HomePage() {
                       {cat.name}
                     </span>
                     <span
-                      className={`text-[11px] sm:text-xs mt-0.5 line-clamp-1 ${
+                      className={`text-[11px] sm:text-xs mt-0.5 line-clamp-2 leading-snug ${
                         isSelected ? "text-[#E6F2EE]" : "text-[#57534E]"
                       }`}
                     >
@@ -1614,6 +1609,24 @@ export default function HomePage() {
                 <div className="h-16 w-full bg-[#E7E5E4]/60 rounded-2xl animate-pulse" />
               </div>
             ))}
+          </div>
+        ) : dbConnectionError ? (
+          <div className="bg-white rounded-3xl border border-[#D95D39]/30 p-7 sm:p-10 text-center shadow-bento max-w-xl mx-auto">
+            <div className="w-12 h-12 rounded-2xl bg-[#FFF1EC] text-[#D95D39] flex items-center justify-center mx-auto mb-3">
+              <AlertCircle strokeWidth={1.75} className="w-6 h-6" />
+            </div>
+            <h3 className="font-display text-lg sm:text-xl font-extrabold text-[#18181B]">
+              Conectando con el directorio en tiempo real...
+            </h3>
+            <p className="text-xs sm:text-sm text-[#57534E] mt-1.5 mb-5">
+              No pudimos cargar los solucionadores en este momento. Reintenta en unos segundos.
+            </p>
+            <button
+              onClick={fetchSupabaseData}
+              className="px-6 py-3 rounded-2xl bg-[#0F4C3A] hover:bg-[#0B3B2D] text-white text-sm font-bold transition-all active:scale-95"
+            >
+              Reintentar conexión
+            </button>
           </div>
         ) : filteredSolucionadores.length === 0 ? (
           <div className="bg-white rounded-3xl border border-[#E7E5E4] p-7 sm:p-12 text-center shadow-bento max-w-2xl mx-auto">
@@ -1918,7 +1931,22 @@ export default function HomePage() {
             </button>
           </div>
 
-          {filteredProblemas.length === 0 ? (
+          {dbConnectionError ? (
+            <div className="bg-[#FAFAF9] text-[#18181B] rounded-3xl p-6 sm:p-10 text-center max-w-xl mx-auto">
+              <h3 className="font-display text-lg sm:text-xl font-extrabold mb-2">
+                No pudimos conectar con el Muro Vecinal
+              </h3>
+              <p className="text-xs sm:text-sm text-[#57534E] mb-5 leading-relaxed">
+                El servidor de datos se está reactivando o hubo un problema temporal de red.
+              </p>
+              <button
+                onClick={fetchSupabaseData}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-[#0F4C3A] hover:bg-[#0B3B2D] text-white font-bold text-sm"
+              >
+                Reintentar conexión
+              </button>
+            </div>
+          ) : filteredProblemas.length === 0 ? (
             <div className="bg-[#FAFAF9] text-[#18181B] rounded-3xl p-6 sm:p-10 text-center max-w-xl mx-auto">
               <h3 className="font-display text-lg sm:text-xl font-extrabold mb-2">
                 Aún no hay problemas publicados en esta vista
@@ -2716,29 +2744,29 @@ export default function HomePage() {
       </footer>
 
       {/* MOBILE STICKY BOTTOM DOCK (NATIVE APP FEEL ON PHONES) */}
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-[#FAFAF9]/95 backdrop-blur-md border-t border-[#E7E5E4] px-2 pt-2 pb-safe flex items-center justify-around md:hidden shadow-[0_-4px_20px_rgba(24,24,27,0.06)]">
+      <div className="fixed bottom-0 inset-x-0 z-40 bg-[#FAFAF9]/95 backdrop-blur-md border-t border-[#E7E5E4] px-2 pt-2 pb-safe flex items-center justify-around gap-1 md:hidden shadow-[0_-4px_20px_rgba(24,24,27,0.06)]">
         <a
           href="#solucionadores"
-          className="flex flex-col items-center gap-0.5 py-1 px-2 text-[10px] font-semibold text-[#57534E] active:text-[#0F4C3A]"
+          className="flex flex-col items-center gap-0.5 py-1 px-1.5 text-[10px] font-semibold text-[#57534E] active:text-[#0F4C3A] whitespace-nowrap"
         >
           <Search strokeWidth={1.75} className="w-5 h-5" />
           <span>Explorar</span>
         </a>
         <a
           href="#problemas"
-          className="flex flex-col items-center gap-0.5 py-1 px-2 text-[10px] font-semibold text-[#57534E] active:text-[#0F4C3A]"
+          className="flex flex-col items-center gap-0.5 py-1 px-1.5 text-[10px] font-semibold text-[#57534E] active:text-[#0F4C3A] whitespace-nowrap"
         >
           <Briefcase strokeWidth={1.75} className="w-5 h-5" />
-          <span>Muro ({problemas.length})</span>
+          <span>Muro</span>
         </a>
         <button
           onClick={() => {
             resetHelpWizard();
             setIsPedirAyudaModalOpen(true);
           }}
-          className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#D95D39] text-white text-xs font-bold shadow-sm active:scale-95"
+          className="flex items-center gap-1 px-3.5 py-2.5 rounded-2xl bg-[#D95D39] text-white text-xs font-bold shadow-sm active:scale-95 whitespace-nowrap shrink-0"
         >
-          <PlusCircle strokeWidth={1.75} className="w-4 h-4" />
+          <PlusCircle strokeWidth={1.75} className="w-4 h-4 shrink-0" />
           <span>Pedir Ayuda</span>
         </button>
         <button
@@ -2746,10 +2774,10 @@ export default function HomePage() {
             setGeneratedFolio(null);
             setIsSafePaymentModalOpen(true);
           }}
-          className="flex flex-col items-center gap-0.5 py-1 px-2 text-[10px] font-semibold text-[#0F4C3A]"
+          className="flex flex-col items-center gap-0.5 py-1 px-1.5 text-[10px] font-semibold text-[#0F4C3A] whitespace-nowrap"
         >
           <Lock strokeWidth={1.75} className="w-5 h-5" />
-          <span>Pago Seguro</span>
+          <span>Pago</span>
         </button>
         <button
           onClick={() => {
@@ -2757,10 +2785,10 @@ export default function HomePage() {
             setRegSaveStatus(null);
             setIsRegisterSolucionadorOpen(true);
           }}
-          className="flex flex-col items-center gap-0.5 py-1 px-2 text-[10px] font-semibold text-[#57534E] active:text-[#0F4C3A]"
+          className="flex flex-col items-center gap-0.5 py-1 px-1.5 text-[10px] font-semibold text-[#57534E] active:text-[#0F4C3A] whitespace-nowrap"
         >
           <UserPlus strokeWidth={1.75} className="w-5 h-5" />
-          <span>Soy Experto</span>
+          <span>Experto</span>
         </button>
       </div>
 
@@ -2769,7 +2797,7 @@ export default function HomePage() {
       {/* ========================================================= */}
       {isSafePaymentModalOpen && (
         <div className="fixed inset-0 z-50 bg-[#18181B]/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl border border-[#E7E5E4] max-w-xl w-full p-5 sm:p-8 shadow-2xl relative max-h-[92dvh] overflow-y-auto">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl border border-[#E7E5E4] max-w-xl w-full p-5 pb-8 sm:p-8 shadow-2xl relative max-h-[90dvh] overflow-y-auto">
             <button
               onClick={() => setIsSafePaymentModalOpen(false)}
               className="absolute top-5 right-5 p-2 rounded-full bg-[#F5F4F0] hover:bg-[#E7E5E4] text-[#57534E]"
