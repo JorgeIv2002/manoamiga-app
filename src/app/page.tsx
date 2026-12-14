@@ -201,6 +201,12 @@ export default function HomePage() {
   >("En Línea / Remoto");
   const [generatedFolio, setGeneratedFolio] = useState<string | null>(null);
   const [copiedFolio, setCopiedFolio] = useState(false);
+  const [stripeLoading, setStripeLoading] = useState(false);
+  const [stripeError, setStripeError] = useState<string | null>(null);
+  const [paymentBanner, setPaymentBanner] = useState<{
+    status: "success" | "canceled";
+    folio: string;
+  } | null>(null);
 
   // SPEI Verifier State
   const [speiTrackingKey, setSpeiTrackingKey] = useState("");
@@ -444,6 +450,19 @@ export default function HomePage() {
   // Auth listener & initial load
   useEffect(() => {
     fetchSupabaseData();
+
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const pago = params.get("pago");
+      const folio = params.get("folio") || "";
+      if (pago === "exitoso") {
+        setPaymentBanner({ status: "success", folio });
+        window.history.replaceState({}, "", window.location.pathname);
+      } else if (pago === "cancelado") {
+        setPaymentBanner({ status: "canceled", folio });
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+    }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       const user = session?.user ?? null;
@@ -942,6 +961,46 @@ export default function HomePage() {
     const randomCode = `MA-NL-${Math.floor(100000 + Math.random() * 900000)}`;
     setGeneratedFolio(randomCode);
     setCopiedFolio(false);
+    setStripeError(null);
+  };
+
+  // Handle Real Stripe Checkout Redirect
+  const handleStartStripeCheckout = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setStripeLoading(true);
+    setStripeError(null);
+
+    try {
+      const activeFolio =
+        generatedFolio ||
+        `MA-NL-${Math.floor(100000 + Math.random() * 900000)}`;
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: escrowAmount,
+          concept: escrowConcept || "Servicio verificado en ManoAmiga",
+          recipientName: escrowRecipient || "Solucionador ManoAmiga",
+          modality: escrowModality,
+          folio: activeFolio,
+          customerEmail: currentUser?.email || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.url) {
+        setStripeError(
+          data.error || "No se pudo iniciar el pago en línea con Stripe."
+        );
+        return;
+      }
+      window.location.href = data.url;
+    } catch {
+      setStripeError(
+        "Error de red al conectar con Stripe. Intenta de nuevo en unos segundos."
+      );
+    } finally {
+      setStripeLoading(false);
+    }
   };
 
   // Handle SPEI Verification Check
@@ -1198,6 +1257,47 @@ export default function HomePage() {
           </div>
         )}
       </header>
+
+      {/* PAYMENT RETURN BANNER (STRIPE CHECKOUT CALLBACK) */}
+      {paymentBanner && (
+        <div
+          className={`border-b px-4 py-3 text-xs sm:text-sm ${
+            paymentBanner.status === "success"
+              ? "bg-[#E6F2EE] border-[#0F4C3A]/20 text-[#0F4C3A]"
+              : "bg-[#FFF1EC] border-[#D95D39]/25 text-[#C2410C]"
+          }`}
+        >
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 font-semibold">
+              {paymentBanner.status === "success" ? (
+                <CheckCircle2 strokeWidth={1.75} className="w-4 h-4 shrink-0" />
+              ) : (
+                <AlertCircle strokeWidth={1.75} className="w-4 h-4 shrink-0" />
+              )}
+              <span>
+                {paymentBanner.status === "success"
+                  ? `¡Pago en línea confirmado con Stripe!${
+                      paymentBanner.folio
+                        ? ` Folio de garantía: ${paymentBanner.folio}.`
+                        : ""
+                    } Comparte tu folio al finalizar el servicio.`
+                  : `El pago en línea fue cancelado.${
+                      paymentBanner.folio
+                        ? ` Folio ${paymentBanner.folio} sigue disponible para reintentar.`
+                        : ""
+                    }`}
+              </span>
+            </div>
+            <button
+              onClick={() => setPaymentBanner(null)}
+              className="p-1 rounded-lg hover:bg-black/5 shrink-0"
+              aria-label="Cerrar aviso"
+            >
+              <X strokeWidth={1.75} className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ===================================================================== */}
       {/* ASYMMETRIC 12-COLUMN BENTO HERO SECTION (MOBILE + PC ADAPTIVE)        */}
@@ -2851,7 +2951,7 @@ export default function HomePage() {
                     : "text-[#57534E] hover:text-[#18181B]"
                 }`}
               >
-                💳 Cobro Digital
+                💳 Pagar con Stripe
               </button>
             </div>
 
@@ -2920,10 +3020,28 @@ export default function HomePage() {
                       concluido a tu entera satisfacción por{" "}
                       <strong>{escrowAmount}</strong>.
                     </p>
+                    {stripeError && (
+                      <div className="p-3 rounded-xl bg-[#FFF1EC] border border-[#D95D39]/30 text-[#C2410C] text-xs font-medium text-left">
+                        {stripeError}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      disabled={stripeLoading}
+                      onClick={() => handleStartStripeCheckout()}
+                      className="w-full py-3 rounded-xl bg-[#0F4C3A] hover:bg-[#0B3B2D] disabled:opacity-60 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-all"
+                    >
+                      <CreditCard strokeWidth={1.75} className="w-4 h-4" />
+                      <span>
+                        {stripeLoading
+                          ? "Conectando con Stripe..."
+                          : `Pagar ${escrowAmount} ahora con Stripe`}
+                      </span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setGeneratedFolio(null)}
-                      className="text-xs font-bold text-[#0F4C3A] underline"
+                      className="text-xs font-bold text-[#0F4C3A] underline block mx-auto"
                     >
                       Generar otro folio
                     </button>
@@ -3091,30 +3209,84 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* TAB 3: LINK DE PAGO DIGITAL */}
+            {/* TAB 3: PAGO EN LÍNEA CON STRIPE CHECKOUT */}
             {paymentTab === "link" && (
-              <div className="space-y-4 text-xs sm:text-sm text-[#57534E]">
-                <div className="p-4 rounded-2xl bg-[#FAFAF9] border border-[#E7E5E4] space-y-2">
-                  <h4 className="font-display font-bold text-[#18181B]">
-                    Recomendaciones para servicios 100% En Línea:
-                  </h4>
-                  <ul className="list-disc pl-5 space-y-1.5">
-                    <li>
-                      Usa siempre <strong>Links de Pago oficiales</strong>{" "}
-                      (Mercado Pago, Stripe o CoDi QR) donde recibas un
-                      comprobante verificable al instante.
-                    </li>
-                    <li>
-                      Para trabajos mayores a $500 MXN en línea, divide en{" "}
-                      <strong>50% al iniciar con Folio de Garantía</strong> y{" "}
-                      <strong>50% contra entrega probada en videollamada</strong>
-                      .
-                    </li>
-                    <li>
-                      Jamás compartas códigos CVV ni contraseñas bancarias por
-                      chat.
-                    </li>
-                  </ul>
+              <div className="space-y-4">
+                <form
+                  onSubmit={handleStartStripeCheckout}
+                  className="space-y-3.5"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-[#18181B] mb-1">
+                        Especialista o servicio a pagar *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={escrowRecipient}
+                        onChange={(e) => setEscrowRecipient(e.target.value)}
+                        placeholder="Ej. Ing. Diego Herrera"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5E4] bg-[#FAFAF9] text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#18181B] mb-1">
+                        Monto en MXN (mín. $20) *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={escrowAmount}
+                        onChange={(e) => setEscrowAmount(e.target.value)}
+                        placeholder="Ej. $450 MXN"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5E4] bg-[#FAFAF9] text-sm tabular-nums"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#18181B] mb-1">
+                      Concepto del servicio *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={escrowConcept}
+                      onChange={(e) => setEscrowConcept(e.target.value)}
+                      placeholder="Ej. Soporte PC remoto / Mantenimiento minisplit"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E7E5E4] bg-[#FAFAF9] text-sm"
+                    />
+                  </div>
+
+                  {stripeError && (
+                    <div className="p-3.5 rounded-2xl bg-[#FFF1EC] border border-[#D95D39]/30 text-[#C2410C] text-xs font-medium">
+                      {stripeError}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={stripeLoading}
+                    className="w-full py-3.5 rounded-2xl bg-[#0F4C3A] hover:bg-[#0B3B2D] disabled:opacity-60 text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2"
+                  >
+                    <CreditCard strokeWidth={1.75} className="w-4 h-4" />
+                    <span>
+                      {stripeLoading
+                        ? "Abriendo Stripe Checkout..."
+                        : "Pagar en Línea con Stripe (Tarjeta / OXXO / SPEI)"}
+                    </span>
+                  </button>
+                </form>
+
+                <div className="p-3.5 rounded-2xl bg-[#FAFAF9] border border-[#E7E5E4] text-xs text-[#57534E] space-y-1">
+                  <p className="font-bold text-[#18181B]">
+                    🔒 Pago encriptado con Stripe México
+                  </p>
+                  <p>
+                    Al completar el pago regresarás automáticamente a ManoAmiga
+                    con tu <strong>Folio de Garantía confirmado</strong>. Nunca
+                    guardamos datos de tu tarjeta.
+                  </p>
                 </div>
               </div>
             )}
